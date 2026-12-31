@@ -1,0 +1,6 @@
+{
+  "name": "SawalaCSO",
+  "description": "SawalaCSO KPPN Garut (InTress DJPb): dashboard CRM konsultasi satuan kerja terintegrasi live chat WhatsApp petugas CSO.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

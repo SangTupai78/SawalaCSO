@@ -1,0 +1,379 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Primitive Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'deekee.ms@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwnerOrAdmin(ownerUid) {
+      return isOwner(ownerUid) || isAdmin();
+    }
+
+    function isPasswordAuth() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function canWriteAsOwnerOrVerified(ownerUid) {
+      return isAdmin() || (isOwner(ownerUid) && (isVerifiedUser() || isPasswordAuth()));
+    }
+
+    function isValidWhatsapp(phone) {
+      return phone is string && phone.size() >= 9 && phone.size() <= 15 && phone.matches('^[0-9]{9,15}$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() <= 160 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['Perencanaan', 'Anggaran', 'Pelaporan', 'Perbendaharaan', 'Aset & BMN', 'SDM & Umum', 'Teknis Aplikasi'];
+    }
+
+    function isValidTemplateCategory(cat) {
+      return isValidCategory(cat) || cat == 'Umum';
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['rendah', 'normal', 'tinggi', 'mendesak'];
+    }
+
+    function isValidTicketStatus(status) {
+      return status in ['menunggu', 'diproses', 'eskalasi', 'selesai'];
+    }
+
+    function isValidChannel(channel) {
+      return channel in ['live_chat', 'whatsapp', 'portal_satker'];
+    }
+
+    function isValidOfficerStatus(status) {
+      return status in ['aktif', 'sibuk', 'offline'];
+    }
+
+    function isValidSatkerCode(code) {
+      return code is string && code.size() >= 3 && code.size() <= 24 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidTicketCode(code) {
+      return code is string && code.size() >= 8 && code.size() <= 20 && code.matches('^KSL-[0-9]{4}-[0-9]{3,5}$');
+    }
+
+    // ---- Validation Blueprints (never use existing() or diff() inside these) ----
+    function isValidUserProfile(data) {
+      return data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidEmail(data.email)
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.roleLabel in ['admin', 'operator', 'satker']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCsoOfficer(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && (!('nip' in data) || (data.nip is string && data.nip.size() <= 30))
+        && data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 80
+        && isValidWhatsapp(data.whatsapp)
+        && isValidCategory(data.specialty)
+        && data.shift is string && data.shift.size() >= 3 && data.shift.size() <= 60
+        && isValidOfficerStatus(data.status)
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSatker(data) {
+      return isValidSatkerCode(data.code)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.ministry is string && data.ministry.size() >= 2 && data.ministry.size() <= 140
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.picName is string && data.picName.size() >= 2 && data.picName.size() <= 100
+        && isValidWhatsapp(data.picWhatsapp)
+        && (!('picEmail' in data) || (data.picEmail is string && data.picEmail.size() <= 160))
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return isValidTicketCode(data.ticketCode)
+        && isValidId(data.satkerId)
+        && isValidSatkerCode(data.satkerCode)
+        && data.satkerName is string && data.satkerName.size() >= 2 && data.satkerName.size() <= 140
+        && data.picName is string && data.picName.size() >= 2 && data.picName.size() <= 100
+        && isValidWhatsapp(data.picWhatsapp)
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 160
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 2000
+        && isValidCategory(data.category)
+        && isValidPriority(data.priority)
+        && isValidTicketStatus(data.status)
+        && isValidChannel(data.channel)
+        && isValidId(data.csoId)
+        && data.csoName is string && data.csoName.size() >= 2 && data.csoName.size() <= 100
+        && isValidWhatsapp(data.csoWhatsapp)
+        && (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240))
+        && data.waRedirectCount is int && data.waRedirectCount >= 0 && data.waRedirectCount <= 100000
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderType in ['satker', 'cso', 'sistem']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.viaWhatsapp is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWaTemplate(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && isValidTemplateCategory(data.category)
+        && data.content is string && data.content.size() >= 5 && data.content.size() <= 1500
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMeta(data) {
+      return isValidId(data.ownerId)
+        && data.seeded is bool
+        && data.seededAt is timestamp;
+    }
+
+    // ---- Admins collection (read own status only, no client writes) ----
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- Users (PII isolated strictly per user/admin) ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwnerOrAdmin(userId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'roleLabel', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'roleLabel', 'createdAt', 'updatedAt'])
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isPasswordAuth() && incoming().roleLabel == 'satker') ||
+          (isVerifiedUser() && incoming().roleLabel in ['operator', 'satker']) ||
+          isAdmin()
+        );
+      allow update: if (isVerifiedUser() || isPasswordAuth())
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().roleLabel == existing().roleLabel && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'roleLabel', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // ---- CSO Officers ----
+    match /officers/{officerId} {
+      allow get: if isSignedIn() && isValidId(officerId) && isOwnerOrAdmin(existing().ownerId);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(officerId)
+        && isValidCsoOfficer(incoming())
+        && incoming().keys().hasAll(['name', 'roleTitle', 'whatsapp', 'specialty', 'shift', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'nip', 'roleTitle', 'whatsapp', 'specialty', 'shift', 'status', 'avatarUrl', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(officerId)
+        && isValidCsoOfficer(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwnerOrAdmin(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nip', 'roleTitle', 'whatsapp', 'specialty', 'shift', 'status', 'avatarUrl', 'updatedAt'])) ||
+          (isOwnerOrAdmin(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(officerId) && isOwnerOrAdmin(existing().ownerId);
+    }
+
+    // ---- Satuan Kerja Directory ----
+    match /satker/{satkerId} {
+      allow get: if isSignedIn() && isValidId(satkerId) && isOwnerOrAdmin(existing().ownerId);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(satkerId)
+        && isValidSatker(incoming())
+        && incoming().keys().hasAll(['code', 'name', 'ministry', 'region', 'picName', 'picWhatsapp', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['code', 'name', 'ministry', 'region', 'picName', 'picWhatsapp', 'picEmail', 'ownerId', 'createdAt', 'updatedAt'])
+        && canWriteAsOwnerOrVerified(incoming().ownerId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(satkerId)
+        && isValidSatker(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && canWriteAsOwnerOrVerified(existing().ownerId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'ministry', 'region', 'picName', 'picWhatsapp', 'picEmail', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(satkerId) && isOwnerOrAdmin(existing().ownerId);
+    }
+
+    // ---- Consultation Tickets ----
+    match /tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && isOwnerOrAdmin(existing().ownerId);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().keys().hasAll([
+          'ticketCode', 'satkerId', 'satkerCode', 'satkerName', 'picName', 'picWhatsapp',
+          'subject', 'description', 'category', 'priority', 'status', 'channel',
+          'csoId', 'csoName', 'csoWhatsapp', 'waRedirectCount', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ticketCode', 'satkerId', 'satkerCode', 'satkerName', 'picName', 'picWhatsapp',
+          'subject', 'description', 'category', 'priority', 'status', 'channel',
+          'csoId', 'csoName', 'csoWhatsapp', 'lastMessagePreview', 'waRedirectCount', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && canWriteAsOwnerOrVerified(incoming().ownerId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/satker/$(incoming().satkerId))
+        && existsAfter(/databases/$(database)/documents/officers/$(incoming().csoId))
+        && getAfter(/databases/$(database)/documents/satker/$(incoming().satkerId)).data.ownerId == incoming().ownerId
+        && getAfter(/databases/$(database)/documents/officers/$(incoming().csoId)).data.ownerId == incoming().ownerId;
+      allow update: if isSignedIn()
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().ticketCode == existing().ticketCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Admin override (can also reopen terminal 'selesai' tickets)
+          (isAdmin()
+            && (incoming().csoId == existing().csoId || exists(/databases/$(database)/documents/officers/$(incoming().csoId)))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priority', 'category', 'csoId', 'csoName', 'csoWhatsapp', 'lastMessagePreview', 'waRedirectCount', 'updatedAt'])) ||
+          // Owner updates (locked once status == 'selesai')
+          (canWriteAsOwnerOrVerified(existing().ownerId) && existing().status != 'selesai' && (
+            // Action: Status / Priority update
+            (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priority', 'updatedAt'])) ||
+            // Action: Reassign CSO Officer
+            (incoming().diff(existing()).affectedKeys().hasOnly(['csoId', 'csoName', 'csoWhatsapp', 'updatedAt'])
+              && exists(/databases/$(database)/documents/officers/$(incoming().csoId))
+              && get(/databases/$(database)/documents/officers/$(incoming().csoId)).data.ownerId == existing().ownerId) ||
+            // Action: Log message preview / WhatsApp redirect count
+            (incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'waRedirectCount', 'status', 'updatedAt']))
+          ))
+        );
+      allow delete: if isVerifiedUser() && isValidId(ticketId) && isAdmin();
+
+      // ---- Messages Subcollection (Master Gate via parent ticket) ----
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(ticketId) && isValidId(messageId)
+          && isOwnerOrAdmin(get(/databases/$(database)/documents/tickets/$(ticketId)).data.ownerId);
+        allow list: if isSignedIn() && isValidId(ticketId)
+          && isOwnerOrAdmin(get(/databases/$(database)/documents/tickets/$(ticketId)).data.ownerId);
+        allow create: if isSignedIn()
+          && isValidId(ticketId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().keys().hasAll(['senderType', 'senderName', 'text', 'viaWhatsapp', 'ownerId', 'createdAt'])
+          && incoming().keys().hasOnly(['senderType', 'senderName', 'text', 'viaWhatsapp', 'ownerId', 'createdAt'])
+          && canWriteAsOwnerOrVerified(incoming().ownerId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/tickets/$(ticketId))
+          && isOwnerOrAdmin(getAfter(/databases/$(database)/documents/tickets/$(ticketId)).data.ownerId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // ---- WhatsApp Quick-Reply Templates ----
+    match /templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && isOwnerOrAdmin(existing().ownerId);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidWaTemplate(incoming())
+        && incoming().keys().hasAll(['title', 'category', 'content', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'category', 'content', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidWaTemplate(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isOwnerOrAdmin(existing().ownerId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'content', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(templateId) && isOwnerOrAdmin(existing().ownerId);
+    }
+
+    // ---- Workspace Seed Meta ----
+    match /workspace_meta/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwnerOrAdmin(userId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && canWriteAsOwnerOrVerified(userId)
+        && isOwner(userId)
+        && isValidWorkspaceMeta(incoming())
+        && incoming().keys().hasAll(['ownerId', 'seeded', 'seededAt'])
+        && incoming().keys().hasOnly(['ownerId', 'seeded', 'seededAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

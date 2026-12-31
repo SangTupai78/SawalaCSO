@@ -1,0 +1,403 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terdaftar (PII terisolasi per pengguna)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "roleLabel": {
+          "type": "string",
+          "enum": ["admin", "operator", "satker"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "roleLabel", "createdAt", "updatedAt"]
+    },
+    "CsoOfficer": {
+      "title": "CsoOfficer",
+      "description": "Data petugas CSO dan nomor WhatsApp layanan konsultasi",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 15,
+          "pattern": "^[0-9]{9,15}$"
+        },
+        "specialty": {
+          "type": "string",
+          "enum": ["Perencanaan", "Anggaran", "Pelaporan", "Perbendaharaan", "Aset & BMN", "SDM & Umum", "Teknis Aplikasi"]
+        },
+        "shift": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "sibuk", "offline"]
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "roleTitle", "whatsapp", "specialty", "shift", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Satker": {
+      "title": "Satker",
+      "description": "Direktori Satuan Kerja beserta narahubung PIC",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "ministry": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "picName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "picWhatsapp": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 15,
+          "pattern": "^[0-9]{9,15}$"
+        },
+        "picEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "name", "ministry", "region", "picName", "picWhatsapp", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ConsultationTicket": {
+      "title": "ConsultationTicket",
+      "description": "Tiket konsultasi satuan kerja yang terhubung ke WhatsApp petugas CSO",
+      "type": "object",
+      "properties": {
+        "ticketCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^KSL-[0-9]{4}-[0-9]{3,5}$"
+        },
+        "satkerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "satkerCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "satkerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "picName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "picWhatsapp": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 15,
+          "pattern": "^[0-9]{9,15}$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Perencanaan", "Anggaran", "Pelaporan", "Perbendaharaan", "Aset & BMN", "SDM & Umum", "Teknis Aplikasi"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["rendah", "normal", "tinggi", "mendesak"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["menunggu", "diproses", "eskalasi", "selesai"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["live_chat", "whatsapp", "portal_satker"]
+        },
+        "csoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "csoName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "csoWhatsapp": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 15,
+          "pattern": "^[0-9]{9,15}$"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "waRedirectCount": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticketCode",
+        "satkerId",
+        "satkerCode",
+        "satkerName",
+        "picName",
+        "picWhatsapp",
+        "subject",
+        "description",
+        "category",
+        "priority",
+        "status",
+        "channel",
+        "csoId",
+        "csoName",
+        "csoWhatsapp",
+        "waRedirectCount",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Pesan log konsultasi live chat atau handoff WhatsApp",
+      "type": "object",
+      "properties": {
+        "senderType": {
+          "type": "string",
+          "enum": ["satker", "cso", "sistem"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "viaWhatsapp": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderType", "senderName", "text", "viaWhatsapp", "ownerId", "createdAt"]
+    },
+    "WaTemplate": {
+      "title": "WaTemplate",
+      "description": "Template balasan cepat WhatsApp CSO",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Perencanaan", "Anggaran", "Pelaporan", "Perbendaharaan", "Aset & BMN", "SDM & Umum", "Teknis Aplikasi", "Umum"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "content", "ownerId", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Penanda status inisialisasi data contoh per pengguna",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "seeded", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Profil pengguna terautentikasi dan role"
+    },
+    "/officers/{officerId}": {
+      "schema": { "$ref": "CsoOfficer" },
+      "description": "Daftar petugas CSO beserta nomor WhatsApp layanan"
+    },
+    "/satker/{satkerId}": {
+      "schema": { "$ref": "Satker" },
+      "description": "Direktori Satuan Kerja dan PIC"
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "ConsultationTicket" },
+      "description": "Tiket konsultasi satuan kerja"
+    },
+    "/tickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Log pesan live chat dan catatan WhatsApp per tiket"
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "WaTemplate" },
+      "description": "Template pesan cepat WhatsApp"
+    },
+    "/workspace_meta/{userId}": {
+      "schema": { "$ref": "WorkspaceMeta" },
+      "description": "Status seed data contoh workspace per pengguna"
+    }
+  }
+}
